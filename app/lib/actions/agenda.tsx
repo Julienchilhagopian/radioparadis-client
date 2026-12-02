@@ -1,32 +1,48 @@
 'use server'
 
+// Events are always displayed in Paris time, whatever the server time zone is
+// (the deployed server runs in UTC). Summer/winter time is handled automatically.
+const TIME_ZONE = 'Europe/Paris';
+
+const dayNames = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+
+// Returns the year/month/day/hour/minute of a date in Paris time, or null if the date is invalid
+const getParisDateParts = (date: any) => {
+  const dateFormat = new Date(date);
+  if (isNaN(dateFormat.getTime())) return null;
+
+  const parts: Record<string, string> = {};
+  new Intl.DateTimeFormat('fr-FR', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .formatToParts(dateFormat)
+    .forEach(({ type, value }) => { parts[type] = value; });
+
+  return parts;
+}
+
 const dateHandler = (date: any) => {
-  const dayNames = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-  let dateFormat: Date = new Date(date); 
+  const parts = getParisDateParts(date);
+  if (!parts) return '';
 
-  // Day of the week format
-  let day: any = dateFormat.getDate();
-  day = dayNames[dateFormat.getDay()] + " " + day
+  // Day of the week computed from the Paris calendar date
+  const weekday = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day))).getUTCDay();
 
-  // Month of the year format
-  let month: any = dateFormat.getMonth() + 1; // month starts at 0
-  month = month < 10 ? "0" + month : month; // adding 0 for print
-  let year = dateFormat.getFullYear();
-
-  return day + '.' + month + '.' + year;
+  return dayNames[weekday] + " " + Number(parts.day) + '.' + parts.month + '.' + parts.year;
 }
 
 const timeHandler = (date: any) => {
-  let dateFormat: any = new Date(date);
-  let hours: any = dateFormat.getHours() + 2; // +1 because the deployed site version is in another time zone
-  hours = hours < 10 ? "0" + hours : hours; // adding 0 for print
+  const parts = getParisDateParts(date);
+  if (!parts) return '';
 
-  let minutes = dateFormat.getMinutes();
-  minutes = minutes < 10 ? "0" + minutes : minutes;
-  
-
-  return hours + ':' + minutes
-} 
+  return parts.hour + ':' + parts.minute;
+}
 
 
 export async function getAgenda() {
